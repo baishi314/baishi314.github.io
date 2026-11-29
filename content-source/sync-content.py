@@ -282,7 +282,7 @@ def count_rows(r):
     n = 0
     for s in r["sections"]:
         if "groups" in s:
-            n += sum(len(g["rows"]) for g in s["groups"])
+            n += sum(len(g.get("rows", [])) for g in s["groups"])
         else:
             n += len(s["rows"])
     return n
@@ -303,7 +303,7 @@ def render_resources(r, theme):
     一个 section 有两种写法：
       - 平铺：{"emoji": ..., "name": ..., "rows": [...]}
       - 分组：{"emoji": ..., "name": ..., "groups": [{"name": ..., "rows": [...]}, ...]}
-    分组用于顶层分类内部还需再分小类的情况（如「编程语言 → C++ → STL 专题」）。
+    分组可含 paragraphs（正文段落列表），无需同时提供链接表格。
     """
     out = []
     out.append("> " + r["intro"] + "\n")
@@ -313,7 +313,9 @@ def render_resources(r, theme):
         if "groups" in sec:
             for g in sec["groups"]:
                 out.append(f"### {g['name']}\n")
-                out.extend(_render_rows(g["rows"]))
+                out.extend(p + "\n" for p in g.get("paragraphs", []))
+                if "rows" in g:
+                    out.extend(_render_rows(g["rows"]))
         else:
             out.extend(_render_rows(sec["rows"]))
         out.append("---\n")
