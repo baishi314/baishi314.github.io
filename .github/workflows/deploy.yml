@@ -148,7 +148,8 @@ jobs:
           node --version
           python3 -B -m unittest discover -s tests/deadlines -p 'test_*.py'
           node --test tests/deadlines/board.test.cjs
-          python3 -B scripts/build_deadlines.py --template index.html --data assets/deadlines.json --output public/index.html
+          mkdir -p public/deadlines
+          python3 -B scripts/build_deadlines.py --standalone --template index.html --data assets/deadlines.json --output public/deadlines/index.html
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

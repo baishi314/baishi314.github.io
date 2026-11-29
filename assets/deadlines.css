@@ -1,4 +1,38 @@
-/* The lobby supplies the panel and text colors; these tokens are local. */
+/* Shared palette for the lobby and the standalone board. */
+:root{
+  --bg:#0a0e16; --card:rgba(255,255,255,.045); --text:#e6edf3; --muted:#8b98a9;
+  --primary:#5b8def; --accent:#7c5cff; --border:rgba(255,255,255,.09);
+  --shadow:0 18px 50px rgba(0,0,0,.45);
+}
+html[data-theme="light"]{
+  --bg:#f4f6fb; --card:rgba(15,23,42,.028); --text:#0d1b2a; --muted:#5b6b7f;
+  --primary:#2f6bff; --accent:#6b3cff; --border:rgba(15,23,42,.09);
+  --shadow:0 18px 50px rgba(15,23,42,.12);
+}
+@media(prefers-color-scheme:light){
+  html:not([data-theme]){
+    --bg:#f4f6fb; --card:rgba(15,23,42,.028); --text:#0d1b2a; --muted:#5b6b7f;
+    --primary:#2f6bff; --accent:#6b3cff; --border:rgba(15,23,42,.09);
+    --shadow:0 18px 50px rgba(15,23,42,.12);
+  }
+}
+
+.dl-page, .dl-page * { box-sizing: border-box; }
+.dl-page {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+  font: 1rem/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+}
+.dl-page .dl-wrap { width: min(1080px, 100%); margin-inline: auto; padding-inline: clamp(12px, 4vw, 24px); }
+.dl-page .dl-top { border-bottom: 1px solid var(--border); }
+.dl-page .nav-links { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-block: 12px; }
+.dl-page main { padding-block: 20px 36px; }
+.dl-page :where(h1, h3, p, ul) { margin: 0; padding: 0; }
+.nav-links .dl-nav:target { outline: 2px solid var(--dl-link); outline-offset: 3px; }
+
+/* Board-specific contrast tokens. */
 :where(#deadlines, .dl-nav, .dl-themes, #themeBtn) {
   --dl-link: #9dbfff;
   --dl-urgent: #ffb86b;
@@ -17,7 +51,7 @@ html[data-theme="light"] :where(#deadlines, .dl-nav, .dl-themes, #themeBtn) {
   }
 }
 #deadlines, #themes { scroll-margin-top: 80px; }
-#deadlines {
+section#deadlines {
   padding: 20px;
   border: 1px solid var(--border);
   border-radius: 20px;
@@ -55,7 +89,7 @@ html[data-theme="light"] :where(#deadlines, .dl-nav, .dl-themes, #themeBtn) {
 }
 #deadlines input:focus-visible { outline-color: var(--dl-link); }
 .dl-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
-.dl-head h2 { font-size: 22px; line-height: 1.35; font-weight: 700; }
+.dl-head h1 { font-size: 22px; line-height: 1.35; font-weight: 700; }
 .dl-head > span, .dl-static-hint, .dl-completion, .dl-empty, .dl-static-empty,
 .dl-feedback, .dl-remaining { color: var(--muted); font-size: 14px; line-height: 1.5; }
 .dl-static-heading, .dl-static-hint, .dl-completion, .dl-empty, .dl-static-empty, #dl-failure { margin-top: 8px; }
@@ -151,7 +185,7 @@ html[data-theme="light"] :where(#deadlines, .dl-nav, .dl-themes, #themeBtn) {
   .dl-check input:checked::before { content: none; }
 }
 @media (max-width: 720px) {
-  #deadlines { padding: 16px; }
+  section#deadlines { padding: 16px; }
   .dl-row { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
 @media (max-width: 640px) {

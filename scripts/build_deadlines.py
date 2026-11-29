@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate deadline data and render the lobby template (standard library only)."""
+"""Validate deadline data and render static HTML (standard library only)."""
 
 import argparse
 import json
@@ -16,6 +16,65 @@ from urllib.parse import unquote, urlsplit
 
 START = "<!-- DEADLINES:START -->"
 END = "<!-- DEADLINES:END -->"
+THEME_START = "<!-- DEADLINES:THEME:START -->"
+THEME_END = "<!-- DEADLINES:THEME:END -->"
+STANDALONE = """<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>班级截止 · baishi314</title>
+  <meta name="description" content="班级截止日期、考试安排与公开办理说明。">
+  <link rel="stylesheet" href="../assets/deadlines.css">
+</head>
+<body class="dl-page">
+<nav class="dl-top" aria-label="页面导航">
+  <div class="dl-wrap nav-links">
+    <a class="dl-nav" href="../">← 返回首页</a>
+    <button id="themeBtn" type="button" hidden>明暗：系统</button>
+  </div>
+</nav>
+<main class="dl-wrap">
+  <section id="deadlines" aria-labelledby="dl-title">
+    <div class="dl-head">
+      <h1 id="dl-title">班级截止</h1>
+      <span>北京时间</span>
+    </div>
+    <div id="dl-failure" hidden>
+      <p>实时状态加载失败，以下为已发布清单</p>
+      <button id="dl-retry" type="button">重新载入</button>
+    </div>
+    <p id="dl-feedback" class="dl-feedback" role="status"></p>
+    {start}
+    <p>已发布清单由站点构建时生成。</p>
+    {end}
+  </section>
+</main>
+{theme}
+<script>
+  (() => {
+    const board = document.getElementById('deadlines');
+    const fallback = document.getElementById('dl-failure');
+    const feedback = document.getElementById('dl-feedback');
+    window.deadlinesFallback = () => {
+      if (!fallback.hidden) return;
+      fallback.hidden = false;
+      feedback.classList.add('dl-sr-only');
+      feedback.textContent = fallback.firstElementChild.textContent;
+    };
+    document.getElementById('dl-retry').addEventListener('click', () => location.reload());
+    document.addEventListener('error', event => {
+      if (event.target && event.target.id === 'dl-script') window.deadlinesFallback();
+    }, true);
+    window.addEventListener('load', () => {
+      if (board.dataset.state !== 'ready') window.deadlinesFallback();
+    }, {once: true});
+  })();
+</script>
+<script id="dl-script" src="../assets/deadlines.js" defer></script>
+</body>
+</html>
+"""
 BEIJING = timezone(timedelta(hours=8))
 WEEKDAYS = "一二三四五六日"
 ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
@@ -275,9 +334,22 @@ def _write_atomic(output, result):
             temporary.unlink(missing_ok=True)
 
 
-def build(template, data, output):
+def standalone_template(home):
+    # The homepage and board share only the original theme control, not their markup.
+    if home.count(THEME_START) != 1 or home.count(THEME_END) != 1:
+        raise BuildError("首页主题脚本标记必须各出现一次")
+    before, block = home.split(THEME_START, 1)
+    if THEME_END in before:
+        raise BuildError("首页主题脚本标记顺序错误")
+    theme, _ = block.split(THEME_END, 1)
+    return STANDALONE.replace("{start}", START).replace("{end}", END).replace("{theme}", theme.strip(), 1)
+
+
+def build(template, data, output, *, standalone=False):
     _check_output(output, template, data)
     source = template.read_bytes().decode("utf-8")
+    if standalone:
+        source = standalone_template(source)
     rows = read_rows(data.read_bytes().decode("utf-8"))
     result = render(source, rows).encode("utf-8")
     _write_atomic(output, result)
@@ -287,9 +359,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("template", "data", "output"):
         parser.add_argument(f"--{name}", type=Path, required=True)
+    parser.add_argument("--standalone", action="store_true", help="build the separate deadlines page")
     args = parser.parse_args(argv)
     try:
-        build(args.template, args.data, args.output)
+        build(args.template, args.data, args.output, standalone=args.standalone)
     except (ValueError, OSError, RuntimeError) as exc:
         print(f"截止看板生成失败：{exc}", file=sys.stderr)
         return 1

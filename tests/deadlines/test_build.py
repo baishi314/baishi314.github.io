@@ -274,10 +274,13 @@ class CLITests(unittest.TestCase):
         self.output = self.root / 'artifact.html'
         self.output.write_bytes(OLD)
 
-    def cli(self, *, output=None, data=None):
-        return subprocess.run([sys.executable, '-B', '-X', 'utf8', str(SCRIPT), '--template', str(self.template),
-                               '--data', str(self.data if data is None else data), '--output',
-                               str(self.output if output is None else output)],
+    def cli(self, *, output=None, data=None, template=None, standalone=False):
+        args = [sys.executable, '-B', '-X', 'utf8', str(SCRIPT), '--template', str(template or self.template),
+                '--data', str(self.data if data is None else data), '--output',
+                str(self.output if output is None else output)]
+        if standalone:
+            args.append('--standalone')
+        return subprocess.run(args,
                               capture_output=True, encoding='utf-8', check=False)
 
     def test_stable_generation_preserves_unrelated_template_bytes(self):
@@ -295,6 +298,38 @@ class CLITests(unittest.TestCase):
         self.assertNotIn('模板占位', rendered)
         self.assertEqual(parse_fragment(rendered).attrs['data-count'], '5')
         self.assertEqual(list(self.root.glob('.deadlines-*.tmp')), [])
+
+    def test_standalone_renders_rows_only_on_board_page(self):
+        home = ROOT / 'index.html'
+        homepage = home.read_text(encoding='utf-8')
+        self.assertIn('<a id="deadlines" class="dl-nav" href="./deadlines/">', homepage)
+        self.assertNotIn('<section id="deadlines"', homepage)
+        self.assertNotIn('id="dl-script"', homepage)
+        self.assertIn('id="learning-map-title"', homepage)
+        for theme in ('minimal/', 'anime/', 'xinghui/'):
+            self.assertIn('class="card" href="' + theme + '"', homepage)
+        run = self.cli(data=FIXTURE, template=home, standalone=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        result = self.output.read_text(encoding='utf-8')
+        self.assertEqual(parse_fragment(result).attrs['data-count'], '5')
+        self.assertIn('<h1 id="dl-title">班级截止</h1>', result)
+        self.assertIn('class="dl-nav" href="../"', result)
+        self.assertIn('href="../assets/deadlines.css"', result)
+        self.assertIn('src="../assets/deadlines.js"', result)
+        script = homepage.split(board.THEME_START)[1].split(board.THEME_END)[0].strip()
+        self.assertEqual(result.count(script), 1)
+        self.assertNotIn('learning-map-title', result)
+        self.assertNotIn('followLegacyBoardLink', result)
+
+    def test_invalid_shared_theme_markers_keep_old_output(self):
+        for markers in (board.THEME_START, board.THEME_END + board.THEME_START,
+                        board.THEME_START * 2 + board.THEME_END):
+            with self.subTest(markers=markers):
+                self.template.write_text(markers, encoding='utf-8')
+                run = self.cli(standalone=True)
+                self.assertNotEqual(run.returncode, 0)
+                self.assertIn('首页主题脚本标记', run.stderr)
+                self.assertEqual(self.output.read_bytes(), OLD)
 
     def test_invalid_cli_input_keeps_old_output(self):
         valid_due = '2026-12-03T14:00:00+08:00'
