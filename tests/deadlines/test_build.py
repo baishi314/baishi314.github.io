@@ -10,6 +10,7 @@ from datetime import date
 from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -41,8 +42,24 @@ class Node:
     def with_class(self, name):
         return [node for node in self.elements if name in node.attrs.get('class', '').split()]
 
+    def walk(self, *, visible=False):
+        # Follow only the initially accessible HTML tree when checking the no-script page.
+        if visible and ('hidden' in self.attrs or 'inert' in self.attrs or self.attrs.get('aria-hidden') == 'true'
+                        or self.tag in ('template', 'script', 'style') or 'data-enhanced-only' in self.attrs
+                        or (self.tag == 'dialog' and 'open' not in self.attrs)):
+            return
+        yield self
+        for child in self.elements:
+            yield from child.walk(visible=visible)
+
+    def by_id(self, value, *, visible=False):
+        (match,) = [node for node in self.walk(visible=visible) if node.attrs.get('id') == value]
+        return match
+
 
 class StaticDOM(HTMLParser):
+    VOID = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'}
+
     def __init__(self, html):
         super().__init__()
         self.root = Node('root')
@@ -55,13 +72,14 @@ class StaticDOM(HTMLParser):
     def handle_starttag(self, tag, attrs):
         node = Node(tag, attrs)
         self.stack[-1].children.append(node)
-        self.stack.append(node)
+        if tag not in self.VOID:
+            self.stack.append(node)
 
     def handle_data(self, data):
         self.stack[-1].children.append(data)
 
     def handle_endtag(self, tag):
-        if self.stack.pop().tag != tag:
+        if tag not in self.VOID and self.stack.pop().tag != tag:
             raise AssertionError(f'unexpected closing tag: {tag}')
 
 
@@ -280,8 +298,7 @@ class CLITests(unittest.TestCase):
                 str(self.output if output is None else output)]
         if standalone:
             args.append('--standalone')
-        return subprocess.run(args,
-                              capture_output=True, encoding='utf-8', check=False)
+        return subprocess.run(args, cwd=self.root, capture_output=True, encoding='utf-8', check=False)
 
     def test_stable_generation_preserves_unrelated_template_bytes(self):
         first = self.cli(data=FIXTURE)
@@ -299,7 +316,66 @@ class CLITests(unittest.TestCase):
         self.assertEqual(parse_fragment(rendered).attrs['data-count'], '5')
         self.assertEqual(list(self.root.glob('.deadlines-*.tmp')), [])
 
-    def test_standalone_renders_rows_only_on_board_page(self):
+    def render_folio(self, data):
+        run = self.cli(data=data, template=ROOT / 'index.html', standalone=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        return self.output.read_text(encoding='utf-8')
+
+    def assert_folio_rows(self, page, models):
+        # No JS runs here. Check the actual published DOM, including readBoard's direct-child contract.
+        visible = set(page.walk(visible=True))
+        static = page.by_id('folioStatic', visible=True).by_id('dl-static', visible=True)
+        listing = static.by_id('dl-static-list', visible=True)
+        rows = listing.elements
+        self.assertEqual((listing.tag, listing.attrs['class']), ('ul', 'dl-list'))
+        self.assertEqual(static.attrs['data-count'], str(len(models)))
+        self.assertEqual(rows, [n for n in page.walk() if 'dl-row' in n.attrs.get('class', '').split()])
+        self.assertEqual([n.attrs['data-id'] for n in rows], [m['id'] for m in models])
+
+        def field(parent, name):
+            (node,) = parent.with_class(name)
+            self.assertIn(node, visible, name)
+            return node
+
+        for index, (row, model) in enumerate(zip(rows, models)):
+            with self.subTest(id=model['id']):
+                self.assertEqual(row.tag, 'li')
+                self.assertEqual([(n.tag, n.attrs['class']) for n in row.elements],
+                                 [('div', 'dl-item'), ('div', 'dl-when'), ('div', 'dl-how')])
+                self.assertEqual([row.attrs['data-' + k] for k in ('index', 'due', 'date-hint', 'time-label', 'archived-on')],
+                                 [str(index), model['dueDate'] or '', model.get('dateHint', ''),
+                                  model['timeLabel'], model.get('archivedOn', '')])
+                item, when, how = row.elements
+                title = field(item, 'dl-item-title')
+                self.assertEqual((title.tag, title.text, field(item, 'dl-category').text),
+                                 ('h3', model['title'], model['category']))
+                absolute = field(when, 'dl-absolute')
+                if model['dueDate']:
+                    self.assertEqual((absolute.tag, absolute.attrs['datetime']), ('time', model['dueDate']))
+                    self.assertIn(model['timeLabel'], absolute.text)
+                else:
+                    self.assertEqual(absolute.tag, 'span')
+                    self.assertNotIn('datetime', absolute.attrs)
+                    self.assertIn('时间待定', absolute.text)
+                    hint = model.get('dateHint', '')
+                    self.assertIn(hint.replace('-', '/') if board.DATE.fullmatch(hint) else hint, absolute.text)
+                if 'method' in model or 'link' not in model:
+                    self.assertEqual(field(how, 'dl-method').text, model.get('method', '办理方式待确认'))
+                if 'link' in model:
+                    link = field(how, 'dl-link')
+                    self.assertEqual((link.tag, link.attrs['href'], link.attrs['target']), ('a', model['link'], '_blank'))
+                    self.assertEqual(set(link.attrs['rel'].split()), {'noopener', 'noreferrer'})
+                    self.assertIn(model.get('linkLabel', '去办理'), link.text)
+                else:
+                    self.assertFalse(how.with_class('dl-link'))
+                if 'note' in model:
+                    (paragraph,) = field(how, 'dl-note').elements
+                    self.assertIn(paragraph, visible)
+                    self.assertEqual((paragraph.tag, paragraph.text), ('p', model['note']))
+                self.assertFalse(any(n.tag in ('details', 'summary') for n in how.walk()))
+        return static
+
+    def test_standalone_renders_real_rows_only_on_board_page(self):
         home = ROOT / 'index.html'
         homepage = home.read_text(encoding='utf-8')
         self.assertIn('<a id="deadlines" class="dl-nav" href="./deadlines/">', homepage)
@@ -308,18 +384,48 @@ class CLITests(unittest.TestCase):
         self.assertIn('id="learning-map-title"', homepage)
         for theme in ('minimal/', 'anime/', 'xinghui/'):
             self.assertIn('class="card" href="' + theme + '"', homepage)
-        run = self.cli(data=FIXTURE, template=home, standalone=True)
-        self.assertEqual(run.returncode, 0, run.stderr)
-        result = self.output.read_text(encoding='utf-8')
-        self.assertEqual(parse_fragment(result).attrs['data-count'], '5')
-        self.assertIn('<h1 id="dl-title">班级截止</h1>', result)
-        self.assertIn('class="dl-nav" href="../"', result)
-        self.assertIn('href="../assets/deadlines.css"', result)
-        self.assertIn('src="../assets/deadlines.js"', result)
+
+        published = ROOT / 'assets' / 'deadlines.json'
+        result = self.render_folio(published)
+        page = StaticDOM(result).root
+        self.assert_folio_rows(page, board.read_rows(published.read_text(encoding='utf-8')))
+        (html,) = page.elements
+        self.assertEqual((html.tag, html.attrs.get('data-folio')), ('html', 'live'))
+        self.assertIn('hidden', page.by_id('folioApp').attrs)
+        self.assertTrue(any(n.tag == 'h1' and n.text.strip() for n in page.walk(visible=True)))
+        self.assertTrue(any(n.tag == 'a' and n.attrs.get('href') == '../' for n in page.walk(visible=True)))
+        self.assertFalse(any(n.tag == 'meta' and n.attrs.get('http-equiv', '').lower() == 'refresh' for n in page.walk()))
+        self.assertIn('../assets/deadline-folio/folio.css', [urlsplit(n.attrs['href']).path for n in page.walk()
+                      if n.tag == 'link' and n.attrs.get('rel') == 'stylesheet'])
+        sources = [n for n in page.walk() if n.tag == 'script' and 'src' in n.attrs]
+        self.assertEqual([urlsplit(n.attrs['src']).path for n in sources],
+                         ['../assets/deadlines.js', '../assets/deadline-folio/folio.js'])
+        self.assertTrue(all('defer' in n.attrs for n in sources))
         script = homepage.split(board.THEME_START)[1].split(board.THEME_END)[0].strip()
         self.assertEqual(result.count(script), 1)
+        self.assertNotIn(board.FOLIO_THEME, result)
         self.assertNotIn('learning-map-title', result)
         self.assertNotIn('followLegacyBoardLink', result)
+
+    def test_standalone_uses_supplied_rows_and_has_no_baked_in_sample(self):
+        models = json.loads(FIXTURE.read_text(encoding='utf-8'))
+        extra = dict(BASE, id='only-in-temp', title='临时 <事项>', link='https://example.org/?a=1&b=2',
+                     note='<备注> & 说明', dateHint='原通知另发', archivedOn='2000-01-01')
+        models.append(extra)
+        self.data.write_text(json.dumps(models), encoding='utf-8')
+        result = self.render_folio(self.data)
+        static = self.assert_folio_rows(StaticDOM(result).root, parse_data(*models))
+        self.assertIn('2000/01/01 确认归档', row_nodes(static)[-1].text)
+        self.assertNotIn('<备注>', result)
+        self.data.write_text('[]', encoding='utf-8')
+        empty_result = self.render_folio(self.data)
+        empty_page = StaticDOM(empty_result).root
+        empty = self.assert_folio_rows(empty_page, [])
+        self.assertEqual(empty.with_class('dl-static-empty')[0].text, '本次发布未收录事项')
+        self.assertNotIn('only-in-temp', empty_result)
+        self.assertFalse(any(n.tag == 'script' and n.attrs.get('type') == 'application/json' for n in empty_page.walk()))
+        for sample in models:
+            self.assertNotIn(sample['title'], empty_result)
 
     def test_invalid_shared_theme_markers_keep_old_output(self):
         for markers in (board.THEME_START, board.THEME_END + board.THEME_START,

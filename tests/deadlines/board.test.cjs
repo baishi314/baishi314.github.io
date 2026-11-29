@@ -3,7 +3,10 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fixture = require('./fixture.json');
-const { plan, nextWake, decodeCompleted, completionStore, validLink, STORAGE_KEY } = require('../../assets/deadlines.js');
+const { readFileSync } = require('node:fs');
+const { runInNewContext } = require('node:vm');
+const core = require('../../assets/deadlines.js');
+const { plan, nextWake, decodeCompleted, completionStore, validLink, STORAGE_KEY } = core;
 
 const T = Date.parse('2026-12-03T12:00:00+08:00');
 const MINUTE = 60_000;
@@ -27,6 +30,30 @@ function memoryStorage(initial) {
 }
 
 const known = new Set(ids(rows));
+
+test('live folio exposes the shared core before any legacy DOM work; other pages keep their bootstrap', () => {
+  const script = readFileSync(require.resolve('../../assets/deadlines.js'), 'utf8');
+  const live = { window: {}, document: { documentElement: { dataset: { folio: 'live' } },
+    querySelector() { assert.fail('the core must leave the live folio DOM alone'); } } };
+  runInNewContext(script, live);
+  const api = live.window.DeadlinesCore;
+  for (const name of ['plan', 'nextWake', 'completionStore', 'decodeCompleted', 'validLink', 'readBoard', 'beijingClock']) {
+    assert.equal(typeof api[name], 'function', name);
+    assert.equal(typeof core[name], 'function', name);
+  }
+  assert.equal(api.STORAGE_KEY, STORAGE_KEY);
+  assert.equal(api.beijingClock(T).day, '2026-12-03');
+  assert.equal(api.plan(rows, T).current[0].recent, plan(rows, T).current[0].recent);
+
+  for (const documentElement of [undefined, {}, { dataset: {} }]) {
+    const calls = [];
+    const legacy = { window: {}, document: { documentElement,
+      querySelector(selector) { calls.push(selector); return null; } } };
+    runInNewContext(script, legacy);
+    assert.equal(typeof legacy.window.DeadlinesCore.readBoard, 'function');
+    assert.deepEqual(calls, ['section#deadlines']);
+  }
+});
 
 test('T: fixture orders all four current rows and retains the seconds and action of the archive', () => {
   const view = plan(rows, T);

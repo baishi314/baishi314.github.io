@@ -494,9 +494,12 @@
     } catch { fail(); }
   }
 
+  const core = { plan, nextWake, completionStore, decodeCompleted, validLink, readBoard, beijingClock, STORAGE_KEY };
+  if (typeof window !== 'undefined') window.DeadlinesCore = core;
   if (typeof module === 'object' && module.exports) {
-    module.exports = { plan, nextWake, decodeCompleted, completionStore, validLink, STORAGE_KEY };
-  } else {
+    module.exports = core;
+  } else if (typeof document !== 'undefined' && document.documentElement?.dataset?.folio !== 'live') {
+    // The folio owns its enhancement. Other boards retain the original renderer.
     const board = document.querySelector('section#deadlines');
     if (board) enhance(board, window);
   }

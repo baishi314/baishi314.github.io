@@ -18,63 +18,8 @@ START = "<!-- DEADLINES:START -->"
 END = "<!-- DEADLINES:END -->"
 THEME_START = "<!-- DEADLINES:THEME:START -->"
 THEME_END = "<!-- DEADLINES:THEME:END -->"
-STANDALONE = """<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>班级截止 · baishi314</title>
-  <meta name="description" content="班级截止日期、考试安排与公开办理说明。">
-  <link rel="stylesheet" href="../assets/deadlines.css">
-</head>
-<body class="dl-page">
-<nav class="dl-top" aria-label="页面导航">
-  <div class="dl-wrap nav-links">
-    <a class="dl-nav" href="../">← 返回首页</a>
-    <button id="themeBtn" type="button" hidden>明暗：系统</button>
-  </div>
-</nav>
-<main class="dl-wrap">
-  <section id="deadlines" aria-labelledby="dl-title">
-    <div class="dl-head">
-      <h1 id="dl-title">班级截止</h1>
-      <span>北京时间</span>
-    </div>
-    <div id="dl-failure" hidden>
-      <p>实时状态加载失败，以下为已发布清单</p>
-      <button id="dl-retry" type="button">重新载入</button>
-    </div>
-    <p id="dl-feedback" class="dl-feedback" role="status"></p>
-    {start}
-    <p>已发布清单由站点构建时生成。</p>
-    {end}
-  </section>
-</main>
-{theme}
-<script>
-  (() => {
-    const board = document.getElementById('deadlines');
-    const fallback = document.getElementById('dl-failure');
-    const feedback = document.getElementById('dl-feedback');
-    window.deadlinesFallback = () => {
-      if (!fallback.hidden) return;
-      fallback.hidden = false;
-      feedback.classList.add('dl-sr-only');
-      feedback.textContent = fallback.firstElementChild.textContent;
-    };
-    document.getElementById('dl-retry').addEventListener('click', () => location.reload());
-    document.addEventListener('error', event => {
-      if (event.target && event.target.id === 'dl-script') window.deadlinesFallback();
-    }, true);
-    window.addEventListener('load', () => {
-      if (board.dataset.state !== 'ready') window.deadlinesFallback();
-    }, {once: true});
-  })();
-</script>
-<script id="dl-script" src="../assets/deadlines.js" defer></script>
-</body>
-</html>
-"""
+FOLIO_TEMPLATE = Path(__file__).resolve().parents[1] / "assets" / "deadline-folio" / "template.html"
+FOLIO_THEME = "<!-- FOLIO:THEME -->"
 BEIJING = timezone(timedelta(hours=8))
 WEEKDAYS = "一二三四五六日"
 ID = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")
@@ -255,7 +200,7 @@ def _absolute(row):
     return f'<span class="dl-absolute">{_html(text)}</span>'
 
 
-def _row_html(row, index):
+def _row_html(row, index, *, inline_notes):
     values = {
         "id": row["id"], "index": str(index), "due": row["dueDate"] or "",
         "date-hint": row.get("dateHint", ""), "time-label": row["timeLabel"],
@@ -281,12 +226,16 @@ def _row_html(row, index):
             f' aria-label="{_html(label + "（新窗口打开）")}">{_html(label)} <span aria-hidden="true">↗</span></a>'
         )
     if "note" in row:
-        lines.append(f'        <details class="dl-note"><summary>补充说明</summary><p>{_html(row["note"])}</p></details>')
+        text = f'<p>{_html(row["note"])}</p>'
+        if inline_notes:
+            lines.append(f'        <div class="dl-note">{text}</div>')
+        else:
+            lines.append(f'        <details class="dl-note"><summary>补充说明</summary>{text}</details>')
     lines.extend(('      </div>', '    </li>'))
     return lines
 
 
-def render(template, rows):
+def render(template, rows, *, inline_notes=False):
     if template.count(START) != 1 or template.count(END) != 1:
         raise BuildError(f"模板标记 {START} 和 {END} 必须各出现一次")
     prefix, remainder = template.split(START, 1)
@@ -305,7 +254,7 @@ def render(template, rows):
         '  <ul id="dl-static-list" class="dl-list">',
     ]
     for index, row in enumerate(rows):
-        lines.extend(_row_html(row, index))
+        lines.extend(_row_html(row, index, inline_notes=inline_notes))
     lines.append('  </ul>')
     if not rows:
         lines.append('  <p class="dl-static-empty">本次发布未收录事项</p>')
@@ -342,16 +291,20 @@ def standalone_template(home):
     if THEME_END in before:
         raise BuildError("首页主题脚本标记顺序错误")
     theme, _ = block.split(THEME_END, 1)
-    return STANDALONE.replace("{start}", START).replace("{end}", END).replace("{theme}", theme.strip(), 1)
+    folio = FOLIO_TEMPLATE.read_bytes().decode("utf-8")
+    if folio.count(FOLIO_THEME) != 1:
+        raise BuildError(f"校刊主题脚本标记 {FOLIO_THEME} 必须出现一次")
+    return folio.replace(FOLIO_THEME, theme.strip(), 1)
 
 
 def build(template, data, output, *, standalone=False):
     _check_output(output, template, data)
     source = template.read_bytes().decode("utf-8")
     if standalone:
+        _check_output(output, FOLIO_TEMPLATE)
         source = standalone_template(source)
     rows = read_rows(data.read_bytes().decode("utf-8"))
-    result = render(source, rows).encode("utf-8")
+    result = render(source, rows, inline_notes=standalone).encode("utf-8")
     _write_atomic(output, result)
 
 

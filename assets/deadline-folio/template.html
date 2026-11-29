@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN" data-folio="live">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="班级日程：查看已发布事项的截止时刻、考试安排、办理方式与完整通知。">
+  <title>班级日程</title>
+  <link rel="stylesheet" href="../assets/deadline-folio/folio.css">
+</head>
+<body data-reader="closed">
+  <div id="overviewShell" class="paper-wrap">
+    <a class="skip-link" href="#folioStatic" data-static-only>跳至已发布清单</a>
+    <a class="skip-link" href="#browsePane" data-enhanced-only>跳至事项索引</a>
+    <header class="issue-head">
+      <div class="running-head">
+        <div class="publication">
+          <a class="lobby-link" href="../"><span aria-hidden="true">←</span> 返回大厅</a>
+          <svg class="folio-logo" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x=".75" y=".75" width="22.5" height="22.5" rx=".4" stroke="currentColor" stroke-width="1.5"/><path d="M4 5.7c3.3-.7 6 .1 8 2.3 2-2.2 4.7-3 8-2.3v11.7c-3.2-.6-5.9.2-8 2.2-2.1-2-4.8-2.8-8-2.2z" stroke="currentColor" stroke-width="1.2"/><path d="M12 8v11M6.2 9.2l3.5 1.2M6.2 12.2l3.5 1.2M14.3 10.4l3.5-1.2M14.3 13.4l3.5-1.2" stroke="currentColor" stroke-width="1.15"/></svg>
+          <strong>校园校刊</strong><span class="publication-en" lang="en">The Campus Folio</span>
+        </div>
+        <div class="head-tools" aria-label="校刊工具">
+          <button type="button" id="motionOpen" aria-haspopup="dialog" aria-controls="motionLab" data-enhanced-only>动效实验台</button>
+          <span class="tool-rule" aria-hidden="true" data-enhanced-only></span>
+          <button type="button" id="themeBtn" hidden>明暗：系统</button>
+        </div>
+      </div>
+      <div class="masthead">
+        <div class="nameplate">
+          <div class="title-line"><h1>班级日程</h1><span class="latin-title" lang="en" aria-hidden="true">Class<br>Agenda.</span></div>
+          <p class="edition-slug"><span class="edition-bug">校务版</span><span>办事与考务</span><i aria-hidden="true"></i><span>日程专页</span></p>
+        </div>
+        <svg class="campus-cut" viewBox="0 0 216 76" width="216" height="76" fill="none" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+          <path d="M5 66h204M17 70h43m9 0h21m9 0h45m7 0h39M33 73h12m64 0h25" opacity=".43"/>
+          <path d="M35 63V48l6-4h36m0 6H33l8-8h36m-39 9h38M39 63h39m41-21h43l12 8h-55m0-6h41l5 3m-44 4h48v12h-50"/>
+          <path d="M77 64V37h42v27M75 37l23-13 23 13zm7-2 16-8 16 8M81 40h34m-31 3v19m26-19v19M87 64V48c0-5 5-8 11-8s11 3 11 8v16M92 63V49c0-3 3-5 6-5s6 2 6 5v14M98 45v18"/>
+          <path d="M87 29V16h22v13M85 16l13-9 13 9zm4-1h18M98 7V2m0 0 7 1-7 2M88 19h20"/>
+          <circle cx="98" cy="23" r="3.8"/><path d="M98 20.8V23l2 1M90 20v6m16-6v6M81 63h6m23 0h6M72 65h52M70 67h57"/>
+          <path d="M42 55h4v5h-4zm10 0h4v5h-4zm10 0h4v5h-4zm62 0h4v5h-4zm10 0h4v5h-4zm10 0h4v5h-4zm10 0h4v5h-4z" fill="currentColor" stroke="none" opacity=".68"/>
+          <path d="m43 45-3 3m9-3-3 3m9-3-3 3m9-3-3 3m9-3-3 3m9-3-3 3m61-3-3 3m9-3-3 3m9-3-3 3m9-3-3 3m9-3-3 3" opacity=".55"/>
+          <path d="M24 65V41m0 12-6-6m6 2 6-8m-5 5-4-7m-9 7c-5-4-2-9 1-10-2-5 2-9 6-9 1-6 10-7 13-2 6 0 8 5 6 9 4 4 1 10-4 11-1 5-7 7-10 4-4 2-9 1-12-3Zm175 18V35m0 15-7-7m7 2 7-9m-7 6-3-7m-11 10c-5-4-4-10 0-13-1-5 2-9 6-10 2-7 11-8 14-3 6-1 10 4 8 9 6 4 5 10 0 13 0 5-6 8-11 6-4 4-10 3-13-2Z"/>
+          <path d="m13 39 4-3m-2 7 4-3m12-11 3 2m144 6 4-3m-3 7 5-3m10-11 5 2M7 62l4-2 4 1 4-3m147 5 5-2 6 1 4-3m22 4 6-1" opacity=".6"/>
+        </svg>
+        <div class="issue-stamp">
+          <div class="stamp-label"><span class="stamp-diamond" aria-hidden="true"></span>校历日期<span class="stamp-rule" aria-hidden="true"></span></div>
+          <span class="stamp-fallback" data-static-only>北京时间</span>
+          <time id="folioDate" class="stamp-date" data-enhanced-only></time>
+          <div class="stamp-foot" data-enhanced-only><span id="folioWeek"></span><span>北京时间 <b id="folioClock"></b></span></div>
+        </div>
+      </div>
+    </header>
+
+    <section id="folioStatic" tabindex="-1" role="main" aria-labelledby="staticTitle">
+      <h2 id="staticTitle" class="static-title">已发布事项</h2>
+      <!-- DEADLINES:START -->
+      <!-- DEADLINES:END -->
+    </section>
+    <main id="folioApp" class="spread" aria-label="日程与通知" hidden>
+      <section id="browsePane" tabindex="-1" aria-labelledby="agendaTitle">
+        <div class="desk-head">
+          <div class="desk-heading"><span class="section-number" aria-hidden="true">01</span><div><h2 id="agendaTitle">事项索引</h2><div id="issueInfo">进行中事项</div></div></div>
+          <div class="desk-controls">
+            <div class="view-switch" data-view="list" role="tablist" aria-label="日程视图">
+              <button id="listTab" type="button" data-view="list" role="tab" aria-selected="true" aria-controls="listPanel"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M5.5 3.5H14m-8.5 4H14m-8.5 4H14M2 3.5h.8M2 7.5h.8M2 11.5h.8"/></svg>清单</button>
+              <button id="calTab" type="button" data-view="calendar" role="tab" aria-selected="false" aria-controls="calPanel" tabindex="-1"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><rect x="2" y="3.2" width="12" height="11" rx="1"/><path d="M2 6.5h12M5 1.5V5m6-3.5V5M5 9h2m2 0h2"/></svg>月历</button>
+            </div>
+            <button id="archiveBtn" type="button" aria-pressed="false"><span data-archive-label>往期归档</span></button>
+          </div>
+        </div>
+        <section id="listPanel" role="tabpanel" aria-labelledby="listTab"><div id="listBody"></div></section>
+        <section id="calPanel" role="tabpanel" aria-labelledby="calTab" hidden>
+          <div class="month-bar">
+            <h3 id="monthTitle" aria-live="polite">月历</h3>
+            <div class="month-tools"><button id="monthToday" type="button">今天</button><button id="monthPrev" type="button" aria-label="上个月" title="上个月"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 4-6 6 6 6"/></svg></button><button id="monthNext" type="button" aria-label="下个月" title="下个月"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4 6 6-6 6"/></svg></button></div>
+          </div>
+          <div class="week-days" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
+          <div id="monthGrid" aria-label="按日期选择事项"></div>
+          <div class="month-key" aria-hidden="true"><span><i class="key-today"></i>今天</span><span><i class="key-picked"></i>选中日期</span><span><i class="key-urgent"></i>临期</span></div>
+          <div id="dayBody"></div>
+        </section>
+      </section>
+      <aside id="reader" tabindex="-1" aria-label="完整通知阅读页">
+        <div class="reader-nav"><button type="button" id="readerBack"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m9 4-6 6 6 6M4 10h13"/></svg>返回索引</button><span lang="en">The Campus Folio</span></div>
+        <article id="readContent" tabindex="-1" aria-label="通知原文"></article>
+      </aside>
+    </main>
+    <footer class="colophon"><span><b aria-hidden="true">❖</b> 校园校刊<span class="footer-slash"> / </span>校务版</span><span>日程均以北京时间标注</span></footer>
+  </div>
+
+  <dialog id="motionLab" aria-labelledby="labTitle" aria-describedby="labIntro">
+    <div class="lab-inner">
+      <div class="lab-cap"><span>制版附页</span><i aria-hidden="true"></i><span lang="en">Motion Proof</span></div>
+      <div class="lab-heading"><h2 id="labTitle">动效实验台</h2><button id="motionClose" type="button" aria-label="关闭实验台" title="关闭"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10m0-10L5 15"/></svg></button></div>
+      <p id="labIntro">逐项选择翻页、勾选和切换日期时的动作。设置即时生效。</p>
+      <label class="master-row" for="motionMaster"><span><strong>动效总开关</strong><small id="reduceInfo">跟随系统减少动态偏好</small></span><input type="checkbox" id="motionMaster" checked></label>
+      <div id="fxOptions"></div>
+      <div class="lab-foot"><span lang="en">Campus Folio <i>/</i> Typeset Lab</span><button id="motionReset" type="button">恢复默认</button></div>
+    </div>
+  </dialog>
+  <div id="notify" hidden><span id="noteText"></span><button id="undoBtn" type="button" hidden>撤销</button></div>
+  <div id="srMsg" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <!-- FOLIO:THEME -->
+  <script src="../assets/deadlines.js?v=folio-1" defer></script>
+  <script src="../assets/deadline-folio/folio.js" defer></script>
+</body>
+</html>
