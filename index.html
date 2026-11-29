@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -16,6 +16,13 @@
     --bg:#f4f6fb; --card:rgba(15,23,42,.028); --text:#0d1b2a; --muted:#5b6b7f;
     --primary:#2f6bff; --accent:#6b3cff; --border:rgba(15,23,42,.09);
     --shadow:0 18px 50px rgba(15,23,42,.12);
+  }
+  @media(prefers-color-scheme:light){
+    html:not([data-theme]){
+      --bg:#f4f6fb; --card:rgba(15,23,42,.028); --text:#0d1b2a; --muted:#5b6b7f;
+      --primary:#2f6bff; --accent:#6b3cff; --border:rgba(15,23,42,.09);
+      --shadow:0 18px 50px rgba(15,23,42,.12);
+    }
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html{scroll-behavior:smooth}
@@ -114,10 +121,11 @@
 
   @media(max-width:640px){
     header h1{font-size:31px}
-    header{padding:52px 0 20px}
-    .nav-links a:not(.theme-btn){display:none}
+    header{padding:24px 0 16px}
+    .nav-links a:not(.dl-nav){display:none}
   }
 </style>
+<link rel="stylesheet" href="./assets/deadlines.css">
 </head>
 <body>
 
@@ -129,7 +137,8 @@
     <div class="nav-links">
       <a href="index.about.html">关于我</a>
       <a href="https://github.com/baishi314" target="_blank" rel="noopener">GitHub</a>
-      <div class="theme-btn" id="themeBtn" title="切换主题">🌙</div>
+      <a class="dl-nav" href="#deadlines">班级截止</a>
+      <button class="theme-btn" id="themeBtn" type="button" hidden>明暗：系统</button>
     </div>
   </div>
 </nav>
@@ -139,10 +148,25 @@
     <h1>同一个我，<span class="grad">几种写法</span></h1>
     <p>内容只有一份，皮囊各不相同。挑一个顺眼的进去逛。</p>
     <p style="margin-top:8px;font-size:14px">目前已上架 <strong>3</strong> 套风格</p>
+    <a class="dl-themes" href="#themes">选主题 ↓</a>
   </div>
 </header>
 
 <div class="wrap">
+  <section id="deadlines" aria-labelledby="dl-title">
+    <div class="dl-head">
+      <h2 id="dl-title">班级截止</h2>
+      <span>北京时间</span>
+    </div>
+    <div id="dl-failure" hidden>
+      <p>实时状态加载失败，以下为已发布清单</p>
+      <button id="dl-retry" type="button">重新载入</button>
+    </div>
+    <p id="dl-feedback" class="dl-feedback" role="status"></p>
+    <!-- DEADLINES:START -->
+    <p>已发布清单由站点构建时生成。</p>
+    <!-- DEADLINES:END -->
+  </section>
   <section class="learning-map" aria-labelledby="learning-map-title">
     <div class="learning-copy">
       <h2 id="learning-map-title">计算机与数学学习地图</h2>
@@ -166,7 +190,7 @@
       <span class="preview-label"><span>领域总览 · 点击展开交互</span><span aria-hidden="true">⛶</span></span>
     </div>
   </section>
-  <div class="grid">
+  <div class="grid" id="themes">
 
     <!-- 极简笔记 · PaperMod -->
     <a class="card" href="minimal/" style="--sc:#5b8def">
@@ -230,15 +254,57 @@
 </footer>
 
 <script>
-  const root=document.documentElement, btn=document.getElementById('themeBtn');
-  const saved=localStorage.getItem('theme');
-  if(saved){root.setAttribute('data-theme',saved);btn.textContent=saved==='light'?'☀️':'🌙';}
-  btn.addEventListener('click',()=>{
-    const next=root.getAttribute('data-theme')==='dark'?'light':'dark';
-    root.setAttribute('data-theme',next);
-    btn.textContent=next==='light'?'☀️':'🌙';
-    localStorage.setItem('theme',next);
-  });
+  (() => {
+    const root = document.documentElement;
+    const button = document.getElementById('themeBtn');
+    const system = window.matchMedia('(prefers-color-scheme: dark)');
+    const names = {system: '系统', light: '浅色', dark: '深色'};
+    const next = {system: 'light', light: 'dark', dark: 'system'};
+    let mode = 'system';
+    try {
+      const saved = localStorage.getItem('theme');
+      if (saved === 'light' || saved === 'dark') mode = saved;
+    } catch { /* CSS and this page's control still work. */ }
+    function apply() {
+      const tone = mode === 'system' ? (system.matches ? 'dark' : 'light') : mode;
+      const label = '明暗：当前' + names[mode] + '，切换到' + names[next[mode]];
+      root.dataset.theme = tone;
+      button.textContent = '明暗：' + names[mode];
+      button.title = label;
+      button.setAttribute('aria-label', label);
+    }
+    function onSystemChange() { if (mode === 'system') apply(); }
+    if (system.addEventListener) system.addEventListener('change', onSystemChange);
+    else if (system.addListener) system.addListener(onSystemChange);
+    button.addEventListener('click', () => {
+      mode = next[mode];
+      try {
+        if (mode === 'system') localStorage.removeItem('theme');
+        else localStorage.setItem('theme', mode);
+      } catch { /* keep the in-page setting */ }
+      apply();
+    });
+    apply();
+    button.hidden = false;
+  })();
+  (() => {
+    const board = document.getElementById('deadlines');
+    const fallback = document.getElementById('dl-failure');
+    const feedback = document.getElementById('dl-feedback');
+    window.deadlinesFallback = () => {
+      if (!fallback.hidden) return;
+      fallback.hidden = false;
+      feedback.classList.add('dl-sr-only');
+      feedback.textContent = fallback.firstElementChild.textContent;
+    };
+    document.getElementById('dl-retry').addEventListener('click', () => location.reload());
+    document.addEventListener('error', event => {
+      if (event.target && event.target.id === 'dl-script') window.deadlinesFallback();
+    }, true);
+    window.addEventListener('load', () => {
+      if (board.dataset.state !== 'ready') window.deadlinesFallback();
+    }, {once: true});
+  })();
   const preview=document.getElementById('treePreview');
   const frame=document.getElementById('treeFrame');
   const overlay=document.getElementById('treeOverlay');
@@ -267,5 +333,6 @@
   close.addEventListener('click',closeTree);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!overlay.hidden){e.preventDefault();closeTree();}});
 </script>
+<script id="dl-script" src="./assets/deadlines.js" defer></script>
 </body>
 </html>

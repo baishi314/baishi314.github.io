@@ -15,6 +15,8 @@ on:
       - 'tools/**'
       - 'skill-tree/**'
       - '.github/workflows/deploy.yml'
+      - 'scripts/build_deadlines.py'
+      - 'tests/deadlines/**'
   workflow_dispatch:
 
 permissions:
@@ -137,6 +139,16 @@ jobs:
           if [ -d assets ]; then cp -r assets public/; fi
           echo "--- public 结构 ---"
           ls -la public
+
+      - name: Validate and render class deadlines
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 --version
+          node --version
+          python3 -B -m unittest discover -s tests/deadlines -p 'test_*.py'
+          node --test tests/deadlines/board.test.cjs
+          python3 -B scripts/build_deadlines.py --template index.html --data assets/deadlines.json --output public/index.html
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

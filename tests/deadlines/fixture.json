@@ -1,0 +1,7 @@
+[
+  {"id":"a","title":"示例纸质作业 A","category":"作业","dueDate":"2026-12-03T14:00:00+08:00","method":"纸质版交课代表"},
+  {"id":"b","title":"示例测验 B","category":"考试","dueDate":"2026-12-03T14:00:00+08:00","timeLabel":"开考","method":"见班群置顶的教室安排"},
+  {"id":"c","title":"示例考试报名 C","category":"考试","dueDate":"2026-12-06T12:00:00+08:00","link":"https://example.org/","linkLabel":"去报名","note":"示例：提交后以原平台回执为准。"},
+  {"id":"d","title":"示例班务 D","category":"班务","dueDate":null,"dateHint":"2026-12-02"},
+  {"id":"e","title":"示例旧通知 E","category":"通知","dueDate":"2026-12-03T11:59:59+08:00","method":"无需提交"}
+]
