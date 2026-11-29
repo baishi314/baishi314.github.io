@@ -84,6 +84,14 @@ comments: false
       <span class="link-host">zwkwww.top</span>
     </div>
   </a>
+  <a class="link-card" href="https://astratake.com/" target="_blank" rel="noopener noreferrer">
+    <img src="https://astratake.com/favicon.svg" alt="">
+    <div>
+      <div class="link-name">AstraTake · 星间造境 <span class="link-dot"></span></div>
+      <p class="link-desc">个人博客与作品主页，收录网页应用与硬件项目。</p>
+      <span class="link-host">astratake.com</span>
+    </div>
+  </a>
 </div>
 
 ---
