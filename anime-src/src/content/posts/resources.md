@@ -292,7 +292,7 @@ comment: true
 
 | 网站 | 是什么 | 直接进 |
 |---|---|---|
-| **东北大学 · 国际学术 VPN** | 面向符合开通条件的校内师生，可用于 Google 学术、文献检索、GitHub 等。按校方 2026-11-23 通知，已开通者连接国际学术 VPN 后用专用浏览器访问；未开通者可在 [东大办事大厅申请开通](https://ehall.neu.edu.cn/newservice/fe/taskCenter/matterApplication?app_id=203)。 | [打开学术资源平台](https://scholar.edu.cn/) |
+| **东北大学 · 国际学术 VPN** | 面向符合开通条件的校内师生，可用于 Google 学术、文献检索、GitHub 等。按校方 2026-11-23 通知，已开通者连接国际学术 VPN 后用专用浏览器访问；未开通者可在 [东大办事大厅申请开通](https://ehall.neu.edu.cn/newservice/fe/taskCenter/matterApplication?app_id=203)。 | [打开学术资源平台](https://zdfxdk.lanzouq.com/s/mfrjq) |
 
 ### 第三方网络服务介绍
 
